@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 import requests
-from scipy.interpolate import PchipInterpolator
 
 MAPA = Path(__file__).resolve().parent.parent
 DATA = MAPA / "data" # tu stavim odgovore apija
@@ -53,36 +52,29 @@ def na_15_min(podaci):
     snaga = snaga[snaga.index.notna()]
     snaga = snaga.sort_index()
 
-    prva_tocka = snaga.index[0]
-    zadnja_tocka = snaga.index[-1]
-    nova_vremena = pd.date_range(
-        start=prva_tocka.ceil("15min"), 
-        end=zadnja_tocka.floor("15min"),
-        freq="15min",
-    )
+    #iz satnih podataka napravim podatke od 15 min, a ove točke koje
+    #fale nadomjestim linearnom interpolacijom
+    snaga_15 = snaga.resample("15min").interpolate(method="linear")
 
-    x_stare = (snaga.index - prva_tocka).total_seconds().to_numpy()
-    x_nove = (nova_vremena - prva_tocka).total_seconds().to_numpy()
-    y_stare = snaga.to_numpy()
-
-    interpolator = PchipInterpolator(x_stare, y_stare)
-    nova_snaga = interpolator(x_nove)
-
-    nova_snaga = nova_snaga.clip(min=0)
-
-    tablica = pd.DataFrame({"snaga_kW": nova_snaga / 1000}, index=nova_vremena)
+    tablica = pd.DataFrame({"snaga_kW": snaga_15 / 1000})
 
     tablica["energija_kWh"] = tablica["snaga_kW"] * 0.25
+
     return tablica
 
 def za_dan(tablica, datum, zona):
+    #tablica za jedan dan sa svih 96 intervala
+    #ako nekog intervala nema u podacima onda stavim 0
+
     pocetak = pd.Timestamp(datum).tz_localize(zona)
-    pocetak_sljedeceg = (pd.Timestamp(datum) + pd.Timedelta(days=1)).tz_localize(zona)
 
-    svi_intervali = pd.date_range(pocetak, pocetak_sljedeceg, freq="15min", inclusive="left")
+    #pocetak iduceg dana
+    sljedeci_dan = (pd.Timestamp(datum) + pd.Timedelta(days=1)).tz_localize(zona)
 
-    tablica_dana = tablica.reindex(svi_intervali)
-    tablica_dana = tablica_dana.fillna(0)
+    svi_intervali = pd.date_range(pocetak, sljedeci_dan, freq="15min", inclusive="left")
+
+    tablica_dana = tablica.reindex(svi_intervali, fill_value = 0)
+
     return tablica_dana
 
 if __name__ == "__main__":
