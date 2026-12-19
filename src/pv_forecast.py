@@ -54,7 +54,7 @@ def na_15_min(podaci):
 
     #iz satnih podataka napravim podatke od 15 min, a ove točke koje
     #fale nadomjestim linearnom interpolacijom
-    snaga_15 = snaga.resample("15min").interpolate(method="linear")
+    snaga_15 = snaga.resample("15min").ffill()
 
     tablica = pd.DataFrame({"snaga_kW": snaga_15 / 1000})
 
@@ -74,6 +74,8 @@ def za_dan(tablica, datum, zona):
     svi_intervali = pd.date_range(pocetak, sljedeci_dan, freq="15min", inclusive="left")
 
     tablica_dana = tablica.reindex(svi_intervali, fill_value = 0)
+
+    tablica_dana.index = tablica_dana.index.tz_localize(None)
 
     return tablica_dana
 
