@@ -1,0 +1,5 @@
+pandas
+scipy
+requests
+python-dotenv
+entsoe-py
